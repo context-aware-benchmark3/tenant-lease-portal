@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Harborview Residents</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="nav"></aside>
+  <main class="content">
+    <header class="topbar"><h1>Dashboard</h1><div class="user" id="user"></div></header>
+    <div id="alert" class="alert"></div>
+    <div class="card">
+      <div class="row">
+        <div><label for="lease-switch">Active lease</label><select id="lease-switch"></select></div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="meta">Balance due</div><div class="stat" id="balance">-</div></div>
+      <div class="card"><div class="meta">Monthly rent</div><div class="stat" id="rent">-</div></div>
+      <div class="card"><div class="meta">Quick links</div><div class="actions"><a class="btn small" id="link-invoices" href="/invoices.html">Invoices</a><a class="btn small secondary" href="/maintenance.html">Report a repair</a></div></div>
+    </div>
+    <div class="card">
+      <h2>Account ledger</h2>
+      <table><thead><tr><th>Date</th><th>Description</th><th class="num">Charge</th><th class="num">Credit</th></tr></thead><tbody id="ledger"></tbody></table>
+    </div>
+  </main>
+</div>
+<script src="/js/app.js"></script>
+<script>
+(async () => {
+  try {
+    await loadShell('dashboard');
+    const data = await api('GET', '/api/dashboard');
+    const select = document.getElementById('lease-switch');
+    select.innerHTML = leaseOptions(data.leases, data.activeLeaseId);
+    select.addEventListener('change', () => { setActiveLease(select.value); window.location.reload(); });
+    const active = data.leases.find((l) => l.id === data.activeLeaseId);
+    document.getElementById('balance').textContent = money(data.balance);
+    document.getElementById('rent').textContent = active ? money(active.monthlyRent) : '-';
+    document.getElementById('link-invoices').href = '/invoices.html?leaseId=' + data.activeLeaseId;
+    document.getElementById('ledger').innerHTML = data.entries.length ? data.entries.map((e) => `<tr><td>${day(e.date)}</td><td>${esc(e.description)}</td><td class="num">${e.charge ? money(e.charge) : ''}</td><td class="num">${e.credit ? money(e.credit) : ''}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">No ledger entries yet.</td></tr>';
+  } catch (err) {
+    showAlert('alert', err.message);
+  }
+})();
+</script>
+</body>
+</html>

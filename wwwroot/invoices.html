@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rent invoices · Harborview Residents</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="nav"></aside>
+  <main class="content">
+    <header class="topbar"><h1>Rent invoices</h1><div class="user" id="user"></div></header>
+    <div id="alert" class="alert"></div>
+    <div class="card">
+      <div class="row"><div><label for="lease">Lease</label><select id="lease"></select></div></div>
+    </div>
+    <div class="card">
+      <table><thead><tr><th>Invoice</th><th>Period</th><th>Due</th><th class="num">Rent</th><th class="num">Late fee</th><th class="num">Total</th><th>Status</th></tr></thead><tbody id="invoices"></tbody></table>
+    </div>
+  </main>
+</div>
+<script src="/js/app.js"></script>
+<script>
+async function loadInvoices(leaseId) {
+  const items = await api('GET', '/api/invoices?leaseId=' + encodeURIComponent(leaseId));
+  document.getElementById('invoices').innerHTML = items.length ? items.map((i) => `<tr><td>#${i.id}</td><td>${esc(i.period)}</td><td>${day(i.dueDate)}</td><td class="num">${money(i.amount)}</td><td class="num">${i.lateFee ? money(i.lateFee) : ''}</td><td class="num">${money(i.total)}</td><td>${badge(i.status)}</td></tr>`).join('') : '<tr><td colspan="7" class="empty">No invoices for this lease.</td></tr>';
+}
+(async () => {
+  try {
+    await loadShell('invoices');
+    const leases = await api('GET', '/api/leases');
+    const selected = param('leaseId') || getCookie('activeLease') || (leases[0] && leases[0].id);
+    const select = document.getElementById('lease');
+    select.innerHTML = leaseOptions(leases, selected);
+    select.addEventListener('change', () => loadInvoices(select.value).catch((err) => showAlert('alert', err.message)));
+    if (selected) await loadInvoices(selected);
+  } catch (err) {
+    showAlert('alert', err.message);
+  }
+})();
+</script>
+</body>
+</html>

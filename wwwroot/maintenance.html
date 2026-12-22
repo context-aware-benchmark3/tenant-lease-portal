@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance · Harborview Residents</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="nav"></aside>
+  <main class="content">
+    <header class="topbar"><h1>Maintenance</h1><div class="user" id="user"></div></header>
+    <div id="alert" class="alert"></div>
+    <div class="card">
+      <h2>Report a repair</h2>
+      <form id="new-request">
+        <div class="row">
+          <div><label for="lease">Lease</label><select id="lease"></select></div>
+          <div><label for="priority">Priority</label><select id="priority"><option>Normal</option><option>High</option></select></div>
+        </div>
+        <label for="title">Summary</label><input id="title" required maxlength="120">
+        <label for="description">Details</label><textarea id="description"></textarea>
+        <label for="access">Access instructions for the technician</label><input id="access" maxlength="240">
+        <div class="actions"><button class="btn" type="submit">Submit request</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>My requests</h2>
+      <table><thead><tr><th>Request</th><th>Unit</th><th>Summary</th><th>Priority</th><th>Status</th><th>Opened</th></tr></thead><tbody id="requests"></tbody></table>
+    </div>
+  </main>
+</div>
+<script src="/js/app.js"></script>
+<script>
+async function loadRequests() {
+  const items = await api('GET', '/api/maintenance');
+  document.getElementById('requests').innerHTML = items.length ? items.map((r) => `<tr><td><a href="/request.html?id=${r.id}">#${r.id}</a></td><td>${esc(r.property)} · ${esc(r.unit)}</td><td>${esc(r.title)}</td><td>${badge(r.priority)}</td><td>${badge(r.status)}</td><td>${dateTime(r.createdAt)}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">No maintenance requests yet.</td></tr>';
+}
+(async () => {
+  try {
+    await loadShell('maintenance');
+    const leases = await api('GET', '/api/leases');
+    document.getElementById('lease').innerHTML = leaseOptions(leases, getCookie('activeLease'));
+    await loadRequests();
+  } catch (err) {
+    showAlert('alert', err.message);
+  }
+})();
+document.getElementById('new-request').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const created = await api('POST', '/api/maintenance', {
+      leaseId: Number(document.getElementById('lease').value),
+      title: document.getElementById('title').value,
+      description: document.getElementById('description').value,
+      accessInstructions: document.getElementById('access').value,
+      priority: document.getElementById('priority').value
+    });
+    window.location.href = '/request.html?id=' + created.id;
+  } catch (err) {
+    showAlert('alert', err.message);
+  }
+});
+</script>
+</body>
+</html>

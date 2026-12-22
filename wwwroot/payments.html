@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payments · Harborview Residents</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="nav"></aside>
+  <main class="content">
+    <header class="topbar"><h1>Payments</h1><div class="user" id="user"></div></header>
+    <div id="alert" class="alert"></div>
+    <div class="card">
+      <h2>Payment history</h2>
+      <table><thead><tr><th>Receipt</th><th>Paid on</th><th>Lease</th><th class="num">Amount</th><th>Reference</th><th></th></tr></thead><tbody id="payments"></tbody></table>
+    </div>
+    <div class="card" id="receipt-card" style="display:none">
+      <h2>Payment receipt</h2>
+      <dl class="details" id="receipt"></dl>
+    </div>
+  </main>
+</div>
+<script src="/js/app.js"></script>
+<script>
+const RECEIPT = 'query Receipt($id: Int!) { payment(id: $id) { id leaseId invoiceId paidOn amount method cardLast4 reference payerName } }';
+async function showReceipt(id) {
+  const data = await gql(RECEIPT, { id: Number(id) });
+  const p = data.payment;
+  if (!p) { showAlert('alert', 'Receipt not found.'); return; }
+  document.getElementById('receipt-card').style.display = 'block';
+  document.getElementById('receipt').innerHTML = [
+    ['Receipt', '#' + p.id], ['Lease', '#' + p.leaseId], ['Invoice', '#' + p.invoiceId], ['Paid on', day(p.paidOn)], ['Paid by', esc(p.payerName)],
+    ['Amount', money(p.amount)], ['Method', esc(p.method) + ' ending ' + esc(p.cardLast4)], ['Reference', esc(p.reference)]
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+(async () => {
+  try {
+    await loadShell('payments');
+    const data = await gql('{ myPayments { id leaseId paidOn amount reference } }');
+    document.getElementById('payments').innerHTML = data.myPayments.length ? data.myPayments.map((p) => `<tr><td>#${p.id}</td><td>${day(p.paidOn)}</td><td>#${p.leaseId}</td><td class="num">${money(p.amount)}</td><td>${esc(p.reference)}</td><td><button class="btn small secondary" data-id="${p.id}">View receipt</button></td></tr>`).join('') : '<tr><td colspan="6" class="empty">No payments recorded.</td></tr>';
+    document.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => showReceipt(b.dataset.id).catch((err) => showAlert('alert', err.message))));
+    if (param('receipt')) await showReceipt(param('receipt'));
+  } catch (err) {
+    showAlert('alert', err.message);
+  }
+})();
+</script>
+</body>
+</html>

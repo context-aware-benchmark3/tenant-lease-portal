@@ -1,0 +1,5 @@
+bin/
+obj/
+App_Data/
+exports/
+cookies-*.txt

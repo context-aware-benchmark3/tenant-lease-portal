@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance request · Harborview Residents</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="nav"></aside>
+  <main class="content">
+    <header class="topbar"><h1>Maintenance request</h1><div class="user" id="user"></div></header>
+    <div id="alert" class="alert"></div>
+    <div class="card">
+      <h2 id="req-title">Request</h2>
+      <dl class="details" id="req-details"></dl>
+      <div class="actions"><button class="btn danger small" id="cancel">Cancel request</button></div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2>Attachments</h2>
+        <table><tbody id="attachments"></tbody></table>
+      </div>
+      <div class="card">
+        <h2>Messages with the property team</h2>
+        <div class="chat" id="chat"></div>
+        <form class="chat-form" id="chat-form"><input id="chat-input" placeholder="Write a message" maxlength="500"><button class="btn" type="submit">Send</button></form>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="/js/app.js"></script>
+<script src="/lib/signalr.min.js"></script>
+<script>
+const requestId = Number(param('id'));
+function addMessage(m) {
+  const chat = document.getElementById('chat');
+  chat.insertAdjacentHTML('beforeend', `<div class="msg"><span class="who">${esc(m.senderName)}</span><span class="when">${dateTime(m.sentAt)}</span><div>${esc(m.body)}</div></div>`);
+  chat.scrollTop = chat.scrollHeight;
+}
+async function connectChat() {
+  const connection = new signalR.HubConnectionBuilder().withUrl('/hubs/maintenance').withAutomaticReconnect().build();
+  connection.on('History', (items) => { document.getElementById('chat').innerHTML = ''; items.forEach(addMessage); });
+  connection.on('Message', addMessage);
+  await connection.start();
+  await connection.invoke('JoinRequest', requestId);
+  document.getElementById('chat-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('chat-input');
+    if (!input.value.trim()) return;
+    await connection.invoke('SendMessage', input.value);
+    input.value = '';
+  });
+}
+(async () => {
+  try {
+    await loadShell('maintenance');
+    const r = await api('GET', '/api/maintenance/' + requestId);
+    document.getElementById('req-title').textContent = '#' + r.id + ' · ' + r.title;
+    document.getElementById('req-details').innerHTML = [
+      ['Unit', esc(r.property) + ' · ' + esc(r.unit)], ['Status', badge(r.status)], ['Priority', badge(r.priority)], ['Opened', dateTime(r.createdAt)],
+      ['Details', esc(r.description)], ['Access instructions', esc(r.accessInstructions)],
+      ['Visits', r.visits.map((v) => esc(v.technician) + ' · ' + dateTime(v.scheduledFor) + ' ' + badge(v.status)).join('<br>') || 'Not scheduled']
+    ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    const files = await api('GET', '/api/maintenance/' + requestId + '/attachments');
+    document.getElementById('attachments').innerHTML = files.length ? files.map((a) => `<tr><td><a href="/api/maintenance/${requestId}/attachments/${a.id}">${esc(a.fileName)}</a></td><td>${dateTime(a.uploadedAt)}</td></tr>`).join('') : '<tr><td class="empty">No attachments.</td></tr>';
+    await connectChat();
+  } catch (err) {
+    if (!leaveIfDenied(err, '/maintenance.html')) showAlert('alert', err.message);
+  }
+})();
+document.getElementById('cancel').addEventListener('click', async () => {
+  if (!confirm('Cancel this request and any scheduled visits?')) return;
+  try {
+    await api('POST', '/api/maintenance/' + requestId + '/cancel');
+    window.location.reload();
+  } catch (err) {
+    showAlert('alert', err.message);
+  }
+});
+</script>
+</body>
+</html>

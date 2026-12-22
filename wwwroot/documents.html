@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documents · Harborview Residents</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="nav"></aside>
+  <main class="content">
+    <header class="topbar"><h1>Documents</h1><div class="user" id="user"></div></header>
+    <div id="alert" class="alert"></div>
+    <div class="card">
+      <table><thead><tr><th>Document</th><th>Lease</th><th>Category</th><th>Added</th><th></th></tr></thead><tbody id="documents"></tbody></table>
+    </div>
+  </main>
+</div>
+<script src="/js/app.js"></script>
+<script>
+(async () => {
+  try {
+    await loadShell('documents');
+    const items = await api('GET', '/api/documents');
+    document.getElementById('documents').innerHTML = items.length ? items.map((d) => `<tr><td>${esc(d.title)}</td><td>#${d.leaseId}</td><td>${badge(d.category)}</td><td>${day(d.createdAt)}</td><td><a class="btn small secondary" href="/api/documents/${d.id}/download">Download</a></td></tr>`).join('') : '<tr><td colspan="5" class="empty">No documents on file.</td></tr>';
+  } catch (err) {
+    showAlert('alert', err.message);
+  }
+})();
+</script>
+</body>
+</html>

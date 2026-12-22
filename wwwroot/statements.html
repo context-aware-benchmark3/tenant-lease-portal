@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statements · Harborview Residents</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="nav"></aside>
+  <main class="content">
+    <header class="topbar"><h1>Statements</h1><div class="user" id="user"></div></header>
+    <div id="alert" class="alert"></div>
+    <div class="card">
+      <h2>Request an annual rent statement</h2>
+      <form id="statement-form" class="row">
+        <div><label for="lease">Lease</label><select id="lease"></select></div>
+        <div><label for="year">Year</label><select id="year"><option>2026</option><option>2025</option></select></div>
+        <div><button class="btn" type="submit">Request statement</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>My statements</h2>
+      <table><thead><tr><th>Statement</th><th>Lease</th><th>Year</th><th>Requested</th><th>Status</th><th></th></tr></thead><tbody id="jobs"></tbody></table>
+    </div>
+  </main>
+</div>
+<script src="/js/app.js"></script>
+<script>
+async function loadJobs() {
+  const jobs = await api('GET', '/api/statements');
+  document.getElementById('jobs').innerHTML = jobs.length ? jobs.map((j) => `<tr><td>#${j.id}</td><td>#${j.leaseId}</td><td>${j.year}</td><td>${dateTime(j.createdAt)}</td><td>${badge(j.status)}</td><td>${j.status === 'Ready' ? `<a class="btn small secondary" href="/api/statements/${j.id}/download">Download CSV</a>` : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">No statements requested yet.</td></tr>';
+}
+(async () => {
+  try {
+    await loadShell('statements');
+    const leases = await api('GET', '/api/leases');
+    document.getElementById('lease').innerHTML = leaseOptions(leases, getCookie('activeLease'));
+    await loadJobs();
+  } catch (err) {
+    showAlert('alert', err.message);
+  }
+})();
+document.getElementById('statement-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api('POST', '/api/statements', { leaseId: Number(document.getElementById('lease').value), year: Number(document.getElementById('year').value) });
+    showAlert('alert', 'Statement requested. It will be ready in a few seconds.', 'success');
+    setTimeout(() => loadJobs().catch(() => {}), 1500);
+  } catch (err) {
+    showAlert('alert', err.message);
+  }
+});
+</script>
+</body>
+</html>

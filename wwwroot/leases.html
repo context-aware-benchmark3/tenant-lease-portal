@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My leases · Harborview Residents</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="nav"></aside>
+  <main class="content">
+    <header class="topbar"><h1>My leases</h1><div class="user" id="user"></div></header>
+    <div id="alert" class="alert"></div>
+    <div class="grid" id="leases"></div>
+  </main>
+</div>
+<script src="/js/app.js"></script>
+<script>
+(async () => {
+  try {
+    await loadShell('leases');
+    const leases = await api('GET', '/api/leases');
+    document.getElementById('leases').innerHTML = leases.length ? leases.map((l) => `<div class="card"><h2>${esc(l.property)} · ${esc(l.unit)}</h2><div class="meta">Lease #${l.id} · ${esc(l.unitType)} · ends ${day(l.endDate)}</div><div class="stat">${money(l.monthlyRent)}<span class="meta"> / month</span></div><div class="actions"><a class="btn small" href="/lease.html?id=${l.id}">Details</a><a class="btn small secondary" href="/invoices.html?leaseId=${l.id}">Invoices</a><a class="btn small secondary" href="/deposit.html?leaseId=${l.id}">Deposit</a></div></div>`).join('') : '<div class="empty">No leases on your account.</div>';
+  } catch (err) {
+    showAlert('alert', err.message);
+  }
+})();
+</script>
+</body>
+</html>

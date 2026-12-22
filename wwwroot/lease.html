@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lease details · Harborview Residents</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="nav"></aside>
+  <main class="content">
+    <header class="topbar"><h1>Lease details</h1><div class="user" id="user"></div></header>
+    <div id="alert" class="alert"></div>
+    <div class="card">
+      <h2 id="lease-title">Lease</h2>
+      <dl class="details" id="lease-details"></dl>
+      <div class="actions"><a class="btn small" id="lease-invoices" href="#">Rent invoices</a><a class="btn small secondary" id="lease-deposit" href="#">Deposit escrow</a></div>
+    </div>
+  </main>
+</div>
+<script src="/js/app.js"></script>
+<script>
+(async () => {
+  try {
+    await loadShell('leases');
+    const id = param('id');
+    const lease = await api('GET', '/api/leases/' + encodeURIComponent(id));
+    document.getElementById('lease-title').textContent = lease.property + ' · unit ' + lease.unit;
+    const rows = [
+      ['Lease number', '#' + lease.id], ['Status', badge(lease.status)], ['Address', esc(lease.address)], ['Unit type', esc(lease.unitType)],
+      ['Resident', esc(lease.tenant)], ['Email', esc(lease.tenantEmail)], ['Phone', esc(lease.tenantPhone)], ['Guarantor', esc(lease.coSigner || 'None')],
+      ['Term', day(lease.startDate) + ' to ' + day(lease.endDate)], ['Monthly rent', money(lease.monthlyRent)], ['Security deposit', money(lease.securityDeposit)], ['Rent account (direct debit)', esc(lease.autopayIban)]
+    ];
+    document.getElementById('lease-details').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    document.getElementById('lease-invoices').href = '/invoices.html?leaseId=' + lease.id;
+    document.getElementById('lease-deposit').href = '/deposit.html?leaseId=' + lease.id;
+  } catch (err) {
+    if (!leaveIfDenied(err, '/leases.html')) showAlert('alert', err.message);
+  }
+})();
+</script>
+</body>
+</html>
